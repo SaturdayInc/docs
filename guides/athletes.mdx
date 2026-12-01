@@ -228,7 +228,7 @@ Removes the athlete from your roster together with everything stored under them:
 POST /v1/athletes/{id}/delete
 ```
 
-The erasure path. It revokes at the provider every connection you supplied for the athlete through `POST /v1/integrations/{provider}/sync`, then deletes the athlete and everything stored under them, including the activities synced through those connections and the athlete's link to a Saturday account.
+The erasure path. It deletes the athlete and everything stored under them, including the athlete's link to a Saturday account.
 
 A linked athlete's own Saturday account is not changed. What they connected or entered there, including their own provider connections and workouts, stays until they remove it in the Saturday app or delete their account.
 
