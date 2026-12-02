@@ -33,7 +33,7 @@ Saturday uses one error format across all endpoints, modeled on Stripe's error s
 | `request_id` | Yes, except on a `not_found_error` 404 | Identifier for this request. Include it in support tickets |
 | `athlete_id` | No | On `athlete_exists`: the athlete that holds the `external_id` you sent |
 
-A value of the wrong JSON type is refused with code `invalid_value` and the field in `param`, on the athlete, activity, calculate, batch, gear and integration routes: `"duration_min": "90"` answers "duration_min must be a whole number (got a string)." A nested field carries its path, such as `settings.sweat_level`. A body that is not JSON answers `invalid_json`.
+A value of the wrong JSON type is refused with code `invalid_value` and the field in `param`, on the athlete, activity, calculate, batch and gear routes: `"duration_min": "90"` answers "duration_min must be a whole number (got a string)." A nested field carries its path, such as `settings.sweat_level`. A body that is not JSON answers `invalid_json`.
 
 ### A field the request does not take
 
