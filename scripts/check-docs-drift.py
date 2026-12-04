@@ -374,6 +374,7 @@ def main():
 
     baseline = load_baseline(baseline_path)
     failed = False
+    drifted = False
 
     for kind in ("endpoint", "field", "event"):
         allowed = baseline.get(kind, {})
@@ -384,7 +385,7 @@ def main():
                 continue
             fresh.setdefault((identity, detail), []).append((rel, lineno, raw))
         if fresh:
-            failed = True
+            failed = drifted = True
             print(f"DRIFT: {len(fresh)} {LABELS[kind]}.")
             for (identity, detail), sites in sorted(fresh.items()):
                 print(f"       {identity}")
@@ -403,6 +404,12 @@ def main():
                 print(f"       {identity}   ({allowed[identity]})")
                 if kind == "field" and identity in field_source:
                     print(f"         now known from {field_source[identity]}")
+
+    if drifted:
+        print("\nIf a fuel-backend PR removes or renames what the docs name above, merge "
+              "its docs PR first: this check reads docs@main, so the backend PR turns "
+              "green on a re-run once the docs PR has merged. For an addition the order "
+              "is the reverse: backend first, then docs.")
 
     if args.list:
         print(f"\nSpec operations no page mentions ({len(undocumented)}), "
