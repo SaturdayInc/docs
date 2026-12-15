@@ -222,7 +222,7 @@ Two endpoints delete, and they are not interchangeable.
 DELETE /v1/athletes/{id}
 ```
 
-Removes the athlete from your roster together with everything stored under them: activities, prescriptions, feedback, AI conversations, consent records, integration tokens, and gear. The provider connections you supplied are not revoked at the provider.
+Removes the athlete from your roster together with everything stored under them: activities, prescriptions, feedback and consent records.
 
 ```bash
 POST /v1/athletes/{id}/delete
@@ -233,7 +233,7 @@ The erasure path. It deletes the athlete and everything stored under them, inclu
 A linked athlete's own Saturday account is not changed. What they connected or entered there, including their own provider connections and workouts, stays until they remove it in the Saturday app or delete their account.
 
 <Warning>
-  Use `POST /v1/athletes/{id}/delete` for a GDPR erasure request. `DELETE` clears your copy of the athlete but does not revoke the provider connections you supplied. Neither can be undone.
+  Use `POST /v1/athletes/{id}/delete` for a GDPR erasure request. `DELETE` clears your copy of the athlete but keeps their link to a Saturday account. Neither can be undone.
 </Warning>
 
 ## Data export (GDPR)
@@ -254,6 +254,6 @@ Fetch the global settings schema to build dynamic forms:
 GET /v1/settings/schema
 ```
 
-Returns each field's type, valid range or option list, description, and default, so a settings UI does not have to hardcode Saturday's requirements. `values` lists the only numbers a scale takes (`[1, 3, 5, 7, 9]`, or `[1, 5, 9]` for `saltiness`), and `step` is the spacing of `carb_upper_limit_override` (10). This is a global schema, identical for every athlete; fetch one athlete's current values with `GET /v1/athletes/{id}/settings`. The schema lists the editable fields; a stored settings object can also carry `concerns_answered`, which sending any concern field sets, so keep it when you write a settings object back.
+Returns each field's type, valid range or option list, description, and default, so a settings UI does not have to hardcode Saturday's requirements. `values` lists the only numbers a scale takes (`[1, 3, 5, 7, 9]`, or `[1, 5, 9]` for `saltiness`), and `step` is the spacing of `carb_upper_limit_override` (10). This is a global schema, identical for every athlete; fetch one athlete's current values with `GET /v1/athletes/{id}/settings`. The schema lists the editable fields; a stored settings object can also carry `concerns_answered`, which sending any concern field sets, so keep it when you write a settings object back. For an athlete with no concerns, send `"concerns_answered": true` directly, as the [Quickstart](/quickstart) does.
 
 For collecting the profile from scratch rather than editing it, `GET /v1/onboarding/questions` returns the same fields as athlete-facing questions with copy, ordering, and answer values. See [Athlete Onboarding](/guides/onboarding).

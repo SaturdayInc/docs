@@ -8,7 +8,7 @@ sidebarTitle: 'Quickstart'
 
 ## 1. Get your API key
 
-**Your own key:** a key comes with any paid Saturday plan, member or coach. Sign in at [saturday.fit/api](https://saturday.fit/api) and make it; it is shown once and emailed to you. It covers 10 athletes; to cover more, write to [api@saturday.fit](mailto:api@saturday.fit) about what you're building. Not sure which way in fits you? See [Getting Access](/access).
+**Your own key:** a key comes with any paid Saturday plan, member or coach. Sign in at [saturday.fit/api](https://saturday.fit/api) and make it; it is shown once and emailed to you. It covers 10 athletes; to cover more, write to [api@saturday.fit](mailto:api@saturday.fit) about what you're building. The key you make there is a production (`sk_live_`) key: saturday.fit/api issues no sandbox key, so ask [api@saturday.fit](mailto:api@saturday.fit) if you need one. Until then you build against production, and each athlete you create uses one of your 10 and starts its trial. Not sure which way in fits you? See [Getting Access](/access).
 
 **Platform partners:** keys come with your agreement. Contact [api@saturday.fit](mailto:api@saturday.fit).
 
@@ -18,7 +18,7 @@ Keys carry an environment prefix. Production keys start with `sk_live_`, sandbox
   Treat your key like a password. It authenticates every request and spends your daily call allowance.
 </Note>
 
-The examples below use the production base URL and read your key from `SATURDAY_API_KEY`. For sandbox work, use an `sk_test_` key and the sandbox base URL, `https://test-api.saturday.fit`:
+The examples below use the production base URL and read your key from `SATURDAY_API_KEY`. For sandbox work, use an `sk_test_` key and the sandbox base URL, `https://test-api.saturday.fit`; a sandbox key sent to `api.saturday.fit` is refused with `401 invalid_api_key`:
 
 ```bash
 export SATURDAY_API_KEY="sk_live_..."
@@ -77,6 +77,10 @@ The response is the stored athlete, with `"profile_complete": true` and an `id`:
 `external_id` is your own user ID, so you can find the athlete again with `GET /v1/athletes?external_id=user-42`. The [Onboarding](/guides/onboarding) guide covers collecting these answers from your users.
 
 ## 3. Calculate a session
+
+<Note>
+  Calculation is behind the `nutrition` feature gate, which ships at ALPHA ([Feature Gates](/guides/feature-gates#the-feature-keys)). If this call answers `403` with code `feature_alpha`, your key is not on the nutrition allowlist yet: write to [api@saturday.fit](mailto:api@saturday.fit) to have it opened.
+</Note>
 
 Send the athlete's `id` with the session. `meal_before_min` (minutes since the athlete's last carb-rich meal) and `is_race` belong on every call: leave either out and the answer comes back as ranges.
 
@@ -283,7 +287,7 @@ with Saturday(api_key=os.environ["SATURDAY_API_KEY"]) as client:
 
 </CodeGroup>
 
-Both SDKs default to `https://api.saturday.fit` and take a base URL (`baseUrl` in TypeScript, `base_url` in Python) for the sandbox. They return the API's JSON as typed objects, raise typed errors, and retry short rate limits and server errors for you. Every method and its types: the [TypeScript SDK](https://github.com/SaturdayInc/saturday-node#readme) and [Python SDK](https://github.com/SaturdayInc/saturday-python#readme) READMEs.
+From `@saturdayinc/sdk` 0.11.0 and `saturday` 0.11.0, both SDKs pick the host from your key's prefix when no base URL is set: an `sk_test_` or `cp_test_` key calls `https://test-api.saturday.fit`, and every other key calls `https://api.saturday.fit`. Pass `baseUrl` (TypeScript) or `base_url` (Python) to override the host; earlier SDK versions default to `https://api.saturday.fit` for every key and need an explicit sandbox base URL for `sk_test_` keys. Both SDKs return the API's JSON as typed objects, raise typed errors, and retry short rate limits, server errors, and transient connection failures on safe routes for you. Every method and its types: the [TypeScript SDK](https://github.com/SaturdayInc/saturday-node#readme) and [Python SDK](https://github.com/SaturdayInc/saturday-python#readme) READMEs.
 
 ## Next steps
 
@@ -298,6 +302,6 @@ Both SDKs default to `https://api.saturday.fit` and take a base URL (`baseUrl` i
     [Safety](/guides/safety) covers the safety model and what you are required to display.
   </Step>
   <Step title="Go to production">
-    [Authentication](/authentication) covers swapping a `sk_test_` key and its sandbox base URL for a `sk_live_` key against `api.saturday.fit`.
+    [Authentication](/authentication) covers keys and environments: if you built in the sandbox, swap the `sk_test_` key for an `sk_live_` key and point HTTP calls at `api.saturday.fit` (SDKs from 0.11.0 switch hosts automatically when no base URL is set).
   </Step>
 </Steps>
