@@ -87,7 +87,7 @@ curl -X POST https://api.saturday.fit/v1/partner/api-keys \
 
 `scopes` accepts `["*"]` for unrestricted, `["read"]` for `GET`/`HEAD`/`OPTIONS`, and `["write"]` for `POST`/`PUT`/`PATCH`/`DELETE`. A read-write key needs both listed: `write` does not imply `read`. A request outside a key's scopes gets a `403` with code `insufficient_scope`.
 
-`environment` is optional and defaults to the environment of the host you call: `live` on `api.saturday.fit`, `test` on the sandbox host. Naming the other environment, or any other value, is a `400` with code `invalid_value`, because a key record only ever authenticates on the host that issued it.
+`environment` is optional and defaults to the environment of the host you call: `live` on `api.saturday.fit`, `test` on the sandbox host. Naming the other environment, or any other value, is a `400` with code `invalid_value`, because a key record only ever authenticates on the host that issued it. The SDKs' `partner.createApiKey` and `partner.create_api_key` send no `environment`, so the new key takes the environment of the host the client calls: from `@saturdayinc/sdk` 0.11.0 and `saturday` 0.11.0, that follows the calling key's prefix by default (`sk_test_` calls sandbox, `sk_live_` calls production), or your explicit `baseUrl`/`base_url` if set.
 
 <Note>
   Save the key immediately. The full value is returned once at creation. The `id` in that response is what the rotate and revoke endpoints take, so store it with the key.

@@ -196,7 +196,7 @@ curl -H "Authorization: Bearer ACCESS_TOKEN_JWT" \
 
 The API scopes requests to the athlete who granted consent. You do not pass an `athlete_id`; it is in the JWT, alongside the partner ID and the granted scopes.
 
-With either SDK, pass the access token as `bearerToken` in TypeScript or `bearer_token` in Python, and it is sent in place of the API key. Both constructors still require an `apiKey` or `api_key` argument.
+With either SDK, pass the access token as `bearerToken` in TypeScript or `bearer_token` in Python, and it is sent in place of the API key. Both constructors still require an `apiKey` or `api_key` argument. The SDKs have no helpers for the token exchange, refresh or revocation: make those calls over HTTP as this guide shows, and hand the SDK the resulting access token.
 
 ## Step 6: Refresh expired tokens
 
@@ -270,7 +270,7 @@ A pre-registered client is granted a fixed scope allowlist at registration. Requ
 
 A coach on **Pro Coach tier or higher** (Pro Coach, Head Coach, Business, or Enterprise) can additionally request coach scopes. These unlock the [Coach API](/guides/coach-api) and the coach tools in the [Saturday connector](/guides/coach-connector). A coach's OAuth token also carries the athlete-self facet: the same token reads the coach's athlete data on `/v1/athletes/*` and their roster on `/v1/coach/*`, and the route decides which applies.
 
-Tier is re-checked on every request. If a coach's tier lapses, the coach scopes stop resolving and the token quietly degrades to athlete-self access rather than erroring, so handle a suddenly empty roster as a billing state, not an outage.
+Tier is re-checked on every request. If a coach's tier lapses, the coach scopes stop resolving: coach endpoints answer `404` while the token keeps working for the coach's athlete data on `/v1/athletes/*`. No separate downgrade error is sent, so when a previously working token starts returning `404` on coach endpoints, treat it as a billing change. See [Coach API](/guides/coach-api).
 
 | Scope | Access granted |
 |-------|---------------|

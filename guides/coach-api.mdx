@@ -704,6 +704,10 @@ A coach API key reaches `/v1/coach/*` only; on any other endpoint it is refused 
 
 Both the [TypeScript](https://github.com/SaturdayInc/saturday-node) and [Python](https://github.com/SaturdayInc/saturday-python) SDKs expose the coach surface as a `coach` resource:
 
+<Warning>
+  **Closed for now.** These samples show the shape the coach resource will take. Today a `cp_` key is refused with `403 coach_keys_closed`, which the SDKs raise as a permission error, and an OAuth token with coach scopes stays off the coach surface until the [training-setting step](#the-training-setting-step) opens. See the warning at the top of this page.
+</Warning>
+
 <CodeGroup>
 
 ```typescript TypeScript
