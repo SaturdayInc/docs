@@ -34,6 +34,9 @@ WHAT IT CHECKS, and the oracle each check trusts:
      webhook.AllEventTypes(). Not cosmetic: registration returns on the FIRST
      unknown name, so one stale event name in a docs example means a partner
      who copies it cannot register ANY webhook, not merely that one event.
+     An event name is a backticked dotted name in an event namespace
+     (`athlete.`, `partner.`, ...); one whose last part reads as a Python SDK
+     call (`partner.create_api_key`) is skipped, see SDK_CALL.
 
   4. undocumented  Spec operations no page mentions. Reported, never fatal. The
      guides are guides, not a generated reference, and most of these are
@@ -184,6 +187,14 @@ NOT_API = re.compile(r"^\s*\{/\*\s*docs-drift:\s*not-api\b")
 ENDPOINT = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+(/v1/[A-Za-z0-9_{}/.\-]*)")
 JSON_KEY = re.compile(r'"([a-z][a-z0-9_]*)"\s*:')
 BACKTICKED = re.compile(r"`([a-z][a-z0-9_]*\.[a-z][a-z0-9_.]*)`")
+# A dotted name whose last part opens with a verb and an underscore is a Python
+# SDK call (`partner.create_api_key`), not an event: event names end in what
+# happened (`athlete.updated`, `partner.rate_limit_approaching`). Without this,
+# an SDK method in an event namespace failed every fuel-backend PR (2026-12-15).
+# A bare verb (`athlete.update`) is still checked, so a mistyped event fails.
+SDK_CALL = re.compile(
+    r"\.(create|list|get|update|delete|rotate|revoke|send|set|remove|connect|"
+    r"disconnect|calculate|check|register|fetch|make|report|batch)_[a-z0-9_]+$")
 
 
 def read_pages(docs_dir):
@@ -297,6 +308,8 @@ def collect(docs_dir, backend, spec_path):
                 for token in BACKTICKED.findall(text):
                     ns = token.split(".", 1)[0]
                     if ns not in event_namespaces or token in events:
+                        continue
+                    if SDK_CALL.search(token):
                         continue
                     guess = near(token, events, n=2)
                     detail = ("not returned by webhook.AllEventTypes(), so "
