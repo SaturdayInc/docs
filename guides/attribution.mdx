@@ -94,7 +94,7 @@ device model is unknown. The array is absent when no source behind the data requ
 | Surface | Where `source_attributions` appears |
 |---|---|
 | The athlete's activities through the [Saturday connector in Claude](/guides/coach-connector) | Each activity from `GET /v1/athletes/{athlete_id}/activities`, `GET` and `PATCH .../activities/{activity_id}`, and the `list_activities` and `get_activity` tools |
-| Insights | `GET /v1/athletes/{athlete_id}/insights` and the `get_athlete_insights` tool, for every activity analyzed |
+| Insights (not yet available: `athlete_insights` is [STEALTH](/guides/feature-gates#the-feature-keys)) | `GET /v1/athletes/{athlete_id}/insights` and the `get_athlete_insights` tool, for every activity analyzed |
 | [Coach API](/guides/coach-api#data-sources) and coach tools | Each rollup and session-detail session, the AI report, and each roster and digest row |
 | [Coach webhooks](/guides/coach-api#webhooks) | Each coach concern event, for the sessions it is about |
 
@@ -144,10 +144,9 @@ Saturday data. Both can appear on one screen doing different jobs.
 ## Data license
 
 Attribution rides alongside the data-use terms every response carries in its
-`X-Saturday-Data-License` header, with `X-Saturday-Data-Attribution` added on teaser responses.
-Every calculation response also carries an `attribution` object with the text, logo URL, and link to
-display. Its `required` flag is `true` on teaser responses and `false` on full responses, where the
-compact mark is a term of use rather than a per-response flag.
+`X-Saturday-Data-License` header. Every calculation response also carries an `attribution` object
+with the text, logo URL, and link to display. Its `required` flag is `true` on every tier: the full
+mark on teaser responses, the compact mark on full ones.
 Saturday's prescriptions, product database, and knowledge base are proprietary: no training or
 fine-tuning of models on response data, no reverse-engineering the calculations, no reselling or
 building a derived database. Full terms: [Data Policy](/guides/data-policy).
@@ -175,7 +174,7 @@ surface.
   <p>Hydration: 600-900 mL/hr</p>
   <p>Sodium: 300-600 mg/hr</p>
 
-  <a href="https://saturday.fit/subscribe?ref=your_partner_id" class="saturday-attribution">
+  <a href="https://saturday.fit" class="saturday-attribution">
     <img src="https://saturday.fit/brand/powered-by-saturday/powered-by-saturday-stacked-light.svg"
          alt="Powered by Saturday" height="40">
   </a>

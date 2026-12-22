@@ -23,16 +23,20 @@ response = requests.post(
     "https://api.saturday.fit/v1/webhooks",
     headers={"Authorization": f"Bearer {os.environ['SATURDAY_API_KEY']}"},
     json={
-        "url": "https://your-app.com/webhooks/saturday",
+        "url": "https://example.com/webhooks/saturday",
         "events": [
             "prescription.calculated",
             "athlete.updated",
             "athlete.created",
         ],
     },
+    timeout=30,
 )
 
-webhook = response.json()["webhook"]  # 201 Created
+body = response.json()
+if response.status_code >= 400:
+    raise RuntimeError(body["error"])
+webhook = body["webhook"]  # 201 Created
 # Save webhook["secret"]: you need it to verify signatures
 print(f"Webhook secret: {webhook['secret']}")
 ```
@@ -45,19 +49,21 @@ const response = await fetch("https://api.saturday.fit/v1/webhooks", {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    url: "https://your-app.com/webhooks/saturday",
+    url: "https://example.com/webhooks/saturday",
     events: ["prescription.calculated", "athlete.updated", "athlete.created"],
   }),
 });
 
-const { webhook } = await response.json(); // 201 Created
+const body = await response.json();
+if (!response.ok) throw new Error(body.error.message);
+const { webhook } = body; // 201 Created
 // Save webhook.secret: you need it to verify signatures
 console.log(`Webhook secret: ${webhook.secret}`);
 ```
 
 </CodeGroup>
 
-The response is `201` with the new webhook under `webhook` and a `request_id` beside it. The webhook carries `id`, `url`, `events`, `active`, `fail_count`, `created_at` and `updated_at` in milliseconds, and `secret`, a 64-character hex string.
+The body takes `url` and `events`; any other field is refused with `400`, code `unsupported_field` and the field in `param`: a `description` answers `"description" is not a webhook field. A webhook takes url and events.` The response is `201` with the new webhook under `webhook` and a `request_id` beside it. The webhook carries `id`, `url`, `events`, `active`, `fail_count`, `created_at` and `updated_at` in Unix seconds, and `secret`, a 64-character hex string.
 
 <Warning>
   **Save the webhook secret immediately.** It is returned once, at creation time, and never again. You need it to verify that incoming webhooks came from Saturday.
@@ -76,7 +82,7 @@ These event types are emitted today:
 | `athlete.profile_completed` | An athlete's fueling profile crosses from incomplete to complete, which is the cue that this athlete is now eligible for exact prescriptions |
 | `athlete.profile_sharing_changed` | A linked athlete starts or stops sharing their Saturday app answers with you, or the link to their Saturday account goes while they shared. See [Reading an athlete's fueling profile](/guides/fueling-profile) |
 | `athlete.fueling_profile_updated` | An athlete who shares their Saturday app answers with you changes one of them in the app |
-| `athlete.deleted` | An athlete is deleted through the API, or deletes their Saturday account |
+| `athlete.deleted` | An athlete is deleted through the API, or an athlete whose `athlete_id` is their Saturday account id deletes that account (see [When a Saturday account is deleted](#when-a-saturday-account-is-deleted)) |
 | `activity.created` | A new activity is created |
 | `activity.updated` | An activity is modified |
 | `activity.deleted` | An activity is deleted |
@@ -97,17 +103,17 @@ Any name outside this list is rejected with `400`, and one bad name fails the en
 {
   "id": "6f1c9a02-4d3b-4c1e-9f77-2b8a5d0e1c34",
   "type": "subscription.created",
-  "created_at": 1765467600000,
+  "created_at": 1765467600,
   "data": {
     "athlete_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
     "tier": "full",
-    "expires_at": 1797003600000,
+    "expires_at": 1797003600,
     "source": "checkout_subscription"
   }
 }
 ```
 
-`source` values: `checkout_subscription`, `checkout_lifetime` (no `expires_at`), `existing_subscription_linked` (a subscribed Saturday account tapped your CTA and was linked without being charged), `email_match` (a paying Saturday account was linked to your athlete automatically by email, see [Freemium Model, Automatic linking by email](/guides/freemium-model#automatic-linking-by-email)), `simulated` (test env only). `expires_at` is in milliseconds.
+`source` values: `checkout_subscription`, `checkout_lifetime` (no `expires_at`), `existing_subscription_linked` (a subscribed Saturday account tapped your CTA and was linked without being charged), `email_match` (a paying Saturday account was linked to your athlete automatically by email, see [Freemium Model, Automatic linking by email](/guides/freemium-model#automatic-linking-by-email)), `simulated` (test env only). `expires_at` is in Unix seconds.
 
 `subscription.cancelled` means the athlete's next calculate returns teaser ranges:
 
@@ -115,7 +121,7 @@ Any name outside this list is rejected with `400`, and one bad name fails the en
 {
   "id": "8a2d7e14-9b60-4f33-a1c5-7d4e6b90f218",
   "type": "subscription.cancelled",
-  "created_at": 1765467600000,
+  "created_at": 1765467600,
   "data": {
     "athlete_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
     "tier": "teaser",
@@ -124,8 +130,14 @@ Any name outside this list is rejected with `400`, and one bad name fails the en
 }
 ```
 
-`reason` is the Stripe event type that ended access, such as `customer.subscription.deleted`, or one of `expired`, `refund`, `dispute`, `email_match_decayed` (an email-matched link that stopped matching), and `simulated` (test env only).
+`reason` is the Stripe event type that ended access, such as `customer.subscription.deleted`, or one of `expired`, `refund`, `dispute`, `email_match_decayed` (an email-matched link that stopped matching), `account_deleted` (the athlete's linked Saturday account was deleted), and `simulated` (test env only).
 
+### When a Saturday account is deleted
+
+What you receive when an athlete deletes their Saturday account depends on how your athlete record relates to that account.
+
+- **The record's `athlete_id` is the Saturday account id.** Saturday deletes the record and sends `athlete.deleted`, with `data` holding `athlete_id` only and the event `id` set to `athlete_deleted_` followed by the athlete id, the same on every send.
+- **You created the record, and the athlete connected it to their Saturday account** (a checkout from your subscribe link, or a confirmed email match). The record is yours and stays; no `athlete.deleted` is sent. Saturday removes the connection to the account. If you had received `subscription.created` for that connection, you receive `subscription.cancelled` with `"tier": "teaser"` and `"reason": "account_deleted"`, and the athlete's next calculation returns teaser ranges. If the athlete was sharing their Saturday app answers with you, you also receive `athlete.profile_sharing_changed`, whose record shows `profile_sharing: "not_linked"`.
 ### Profile sharing event payloads
 
 Like the other `athlete.*` events, both sharing events carry the athlete record, as `GET /v1/athletes/{athlete_id}` returns it when the event is sent. The athlete's id is `data.id`. Unlike `athlete.created` and `athlete.updated`, the record includes the two fields computed on read, `subscription_status` and `profile_sharing`.
@@ -136,7 +148,7 @@ Like the other `athlete.*` events, both sharing events carry the athlete record,
 {
   "id": "evt_4f9a2c7e1b8d3a6f0c5e9b2d7a1f4c8e",
   "type": "athlete.profile_sharing_changed",
-  "created_at": 1765467600000,
+  "created_at": 1765467600,
   "data": {
     "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
     "partner_id": "your-partner-id",
@@ -166,7 +178,7 @@ A link that arrives while the athlete does not share with you sends nothing; `GE
 {
   "id": "evt_0b7e3d9a5c1f8e2a6d4b0c9f3e7a1d5b",
   "type": "athlete.fueling_profile_updated",
-  "created_at": 1765467600000,
+  "created_at": 1765467600,
   "data": {
     "id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
     "partner_id": "your-partner-id",
@@ -193,13 +205,13 @@ Both events go to each athlete record linked to the Saturday account, one event 
 
 ## Webhook payload format
 
-Every delivery has this envelope. `id` identifies the event and `created_at` is a Unix timestamp in **milliseconds**. This one carries a full-tier prescription from `POST /v1/nutrition/calculate`:
+Every delivery has this envelope. `id` identifies the event and `created_at` is when it happened, in Unix seconds, like every time in the payload and the `t` of the signature header. This one carries a full-tier prescription from `POST /v1/nutrition/calculate`:
 
 ```json
 {
   "id": "3e9b1f27-5c84-4a19-b2d6-8f70c3a51e4b",
   "type": "prescription.calculated",
-  "created_at": 1765467600000,
+  "created_at": 1765467600,
   "data": {
     "athlete_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
     "tier": "full",
@@ -212,7 +224,7 @@ Every delivery has this envelope. `id` identifies the event and `created_at` is 
     "safety": {
       "max_safe_fluid_ml_per_hr": 1500,
       "max_safe_sodium_mg_per_hr": 3000,
-      "confidence_score": 0.65,
+      "confidence_score": 1,
       "requires_human_review": false,
       "warnings": [],
       "not_instructions": true
@@ -285,7 +297,10 @@ def handle_webhook():
     timestamp = None
     signature = None
     for part in parts:
+        if "=" not in part:
+            abort(400, "Invalid signature format")
         key, value = part.split("=", 1)
+        key = key.strip()
         if key == "t":
             timestamp = value
         elif key == "v1":
@@ -295,7 +310,11 @@ def handle_webhook():
         abort(400, "Invalid signature format")
 
     # 3. Reject stale timestamps (5-minute replay window)
-    if abs(time.time() - int(timestamp)) > 300:
+    try:
+        timestamp_seconds = int(timestamp)
+    except ValueError:
+        abort(400, "Invalid signature format")
+    if abs(time.time() - timestamp_seconds) > 300:
         abort(400, "Timestamp outside the replay window")
 
     # 4. Compute expected signature
@@ -338,7 +357,10 @@ app.post(
 
     // 2. Parse timestamp and signature
     const parts = Object.fromEntries(
-      signatureHeader.split(",").map((p) => p.split("=", 2) as [string, string])
+      signatureHeader.split(",").map((p) => {
+        const eq = p.indexOf("=");
+        return [p.slice(0, eq).trim(), p.slice(eq + 1)] as [string, string];
+      })
     );
     const timestamp = parts["t"];
     const signature = parts["v1"];
@@ -348,7 +370,8 @@ app.post(
     }
 
     // 3. Reject stale timestamps (5-minute replay window)
-    if (Math.abs(Date.now() / 1000 - parseInt(timestamp)) > 300) {
+    const timestampSeconds = Number(timestamp);
+    if (!Number.isFinite(timestampSeconds) || Math.abs(Date.now() / 1000 - timestampSeconds) > 300) {
       return res.status(400).send("Timestamp too old");
     }
 
@@ -361,7 +384,9 @@ app.post(
       .digest("hex");
 
     // 5. Constant-time comparison
-    if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {
+    const expectedBuffer = Buffer.from(expected);
+    const signatureBuffer = Buffer.from(signature);
+    if (expectedBuffer.length !== signatureBuffer.length || !crypto.timingSafeEqual(expectedBuffer, signatureBuffer)) {
       return res.status(400).send("Invalid signature");
     }
 
@@ -402,6 +427,7 @@ Re-enable it from the API once the endpoint is healthy. Re-enabling resets `fail
 ```bash
 curl -X PATCH https://api.saturday.fit/v1/webhooks/{webhook_id} \
   -H "Authorization: Bearer $SATURDAY_API_KEY" \
+  -H "Content-Type: application/json" \
   -d '{"active": true}'
 ```
 
@@ -416,16 +442,22 @@ curl -X PATCH https://api.saturday.fit/v1/webhooks/{webhook_id} \
 ## Managing webhooks
 
 ```bash
-GET    /v1/webhooks                        # list your webhooks
-GET    /v1/webhooks/{webhook_id}           # read one
-PATCH  /v1/webhooks/{webhook_id}           # change url, events, or active
-DELETE /v1/webhooks/{webhook_id}           # remove it
-POST   /v1/webhooks/{webhook_id}/test      # send a webhook.test event now
-GET    /v1/webhooks/{webhook_id}/deliveries # recent delivery attempts
+# list your webhooks
+curl https://api.saturday.fit/v1/webhooks -H "Authorization: Bearer $SATURDAY_API_KEY"
+# read one
+curl https://api.saturday.fit/v1/webhooks/{webhook_id} -H "Authorization: Bearer $SATURDAY_API_KEY"
+# change url, events, or active
+curl -X PATCH https://api.saturday.fit/v1/webhooks/{webhook_id} -H "Authorization: Bearer $SATURDAY_API_KEY" -H "Content-Type: application/json" -d '{"active": false}'
+# remove it
+curl -X DELETE https://api.saturday.fit/v1/webhooks/{webhook_id} -H "Authorization: Bearer $SATURDAY_API_KEY"
+# send a webhook.test event now
+curl -X POST https://api.saturday.fit/v1/webhooks/{webhook_id}/test -H "Authorization: Bearer $SATURDAY_API_KEY"
+# recent delivery attempts
+curl https://api.saturday.fit/v1/webhooks/{webhook_id}/deliveries -H "Authorization: Bearer $SATURDAY_API_KEY"
 ```
 
 `PATCH /v1/webhooks/{webhook_id}` takes any of `url`, `events`, and `active`, validates a new URL and event list the same way registration does, and returns the updated webhook. A body naming none of the three returns `400` with code `no_changes`. `DELETE` returns `204`.
 
 `POST /v1/webhooks/{webhook_id}/test` delivers synchronously and returns the delivery record under `delivery`, including the status code your endpoint returned. Use it to confirm signature verification works before you depend on live events. The test event has type `webhook.test` and a `data` object holding a single `message` string. Subscribing to it is valid but unnecessary: the test delivery reaches your endpoint regardless. Your handler should still ignore event types it does not recognize rather than erroring on them.
 
-`GET /v1/webhooks/{webhook_id}/deliveries` returns the 50 most recent attempts for that webhook, newest first, under `deliveries`. Each carries `status` (`pending`, `delivered`, `failed`, or `exhausted`), `status_code`, `attempts`, `next_retry_at`, `completed_at`, and `response_body`, the first kilobyte of your endpoint's response body, which is usually enough to see why a delivery failed.
+`GET /v1/webhooks/{webhook_id}/deliveries` returns the 50 most recent attempts for that webhook, newest first, under `deliveries`. Each carries `status` (`pending`, `delivered`, `failed`, or `exhausted`), `status_code`, `attempts`, `created_at`, `next_retry_at` and `completed_at` (Unix seconds), and `response_body`, the first kilobyte of your endpoint's response body, which is usually enough to see why a delivery failed.
