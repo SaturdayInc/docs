@@ -39,6 +39,7 @@
             "group": "Roster & alerts",
             "pages": [
               "coaching/roster/flags-and-groups",
+              "coaching/roster/smart-groups",
               "coaching/roster/ai-report",
               "coaching/roster/configuring-alerts"
             ]

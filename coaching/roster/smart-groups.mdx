@@ -1,0 +1,119 @@
+---
+title: 'Smart groups'
+description: 'Groups that fill themselves: set the rules once, and athletes join and leave as they change'
+sidebarTitle: 'Smart groups'
+icon: 'wand-magic-sparkles'
+---
+
+# Smart groups
+
+A smart group is a set of rules about your athletes, such as "runners who have gone quiet". Saturday works out who fits each time the group is used, so nobody has to keep the list. Point an [alert rule](/coaching/roster/configuring-alerts), a message or a setting at the group, and it covers whoever fits that day.
+
+## Make one
+
+1. On your [roster](https://coach.saturday.fit/dashboard), open **Manage groups**, then **New group**, and pick **Smart**.
+2. Pick the sports, or change **Sport** to something else the rule should look at.
+3. **Add a rule** for each further thing you want to be true.
+4. Read the sentence under the rules. It says who is in the group, with the number of athletes in it now.
+5. Name the group and press **Create group**.
+
+"Runners or cyclists who have been quiet for two weeks" is two rules: **Sport** is any of Running, Cycling, and **Last activity** is 14 or more days ago.
+
+## How rules combine
+
+The sentence at the top is also the main setting: *Athletes who match **all** of these rules*. Click the word to change it.
+
+| Setting | An athlete is in when |
+|---------|-----------------------|
+| **all** | every rule fits them |
+| **any** | one rule or more fits them |
+| **at least 2**, 3 and so on | that many rules fit them. Offered once you have three rules |
+| **none** | no rule fits them |
+
+Each rule has the same setting for its own values:
+
+| Setting | Sport: Running, Cycling, Swimming |
+|---------|-----------------------------------|
+| **is any of** | runs, rides or swims |
+| **is at least 2 of** | does two of the three, or all three |
+| **is all of** | does all three |
+| **is none of** | does none of the three |
+
+With one value picked, the setting reads **is** or **is not**. Age, sex, fitness level and last activity have **is any of** and **is none of**, since an athlete has one of each.
+
+You can have several rules on the same thing. "Runners who don't ride" is **Sport** is Running, and **Sport** is not Cycling.
+
+### A set of rules
+
+For a group like "women who run, or men who ride", set the top to **any**, then use **Add a rule** and **A set of rules** twice. Each set has rules and a setting of its own: *match all of* Female and Running, *match all of* Male and Cycling. Sets go one level deep.
+
+## What a rule can look at
+
+| Rule | Values |
+|------|--------|
+| **Sport** | The sports on the athlete's profile. **Triathlon** is anyone who swims, rides and runs |
+| **Last activity** | How long ago it was: in the last 7 or 30 days, 7, 14 or 30 or more days ago, any span you type, or never |
+| **Age** | Any ages. We know the birth year, so an athlete's age is the age they turn this year |
+| **Fitness level** | Beginner (1–3), Intermediate (4–6), Advanced (7–9), or any levels from 1 to 9 |
+| **Subscription** | Subscribed, on trial, expired, or no subscription. An athlete can be on trial and subscribed at once |
+| **Sex** | Female, male or intersex |
+
+For exact numbers, type them in the two boxes under the list. Leave the second one empty for "and up": 60 and an empty box is 60 and over.
+
+### Athletes who left something blank
+
+An athlete who never filled in their age fits no age you pick. **Not filled in** finds them, which is also a quick way to see whose profile needs finishing.
+
+"Is not" and "is none of" mean everyone else, so they let blank profiles in. The group tells you when that happens. Add **Not filled in** to the same rule to leave those athletes out.
+
+An athlete who has never logged an activity counts as quiet for any number of days, so "14 or more days ago" includes them. To leave them out, add a rule: **Last activity** is not never.
+
+## See who is in, and why
+
+**See who** under the sentence lists everyone in the group and everyone who isn't. Beside each name is what the athlete has for every rule, with a tick where it fits and a cross where it doesn't. Athletes who miss by the fewest rules come first.
+
+**Keep out** takes one athlete out whatever the rules say, and **Put in** adds one. Both last until you undo them.
+
+## Let your AI write the rules
+
+**Copy for AI** copies everything an assistant such as Claude, ChatGPT or Gemini needs: how rules work, every value, and the rules on your screen with their count. It names none of your athletes. Paste it into a chat, say who you want in the group, and copy the rules it answers with. Back in the group window, open the arrow beside **Copy for AI**, pick **Rules as text**, and paste. The rules, the sentence and the count change at once, and nothing is saved until you press **Create group**.
+
+An assistant can also answer with a link that opens the group window with the rules filled in.
+
+### For agents and developers
+
+Rules are one JSON object. Every rule and every set has a `match`: `all`, `any`, `none`, or `at_least` with a number in `at_least`.
+
+```json
+{
+  "match": "all",
+  "rules": [
+    { "match": "any", "field": "sports", "values": ["running", "cycling"] },
+    { "match": "any", "field": "days_since_activity", "values": ["14+"] }
+  ]
+}
+```
+
+| `field` | `values` |
+|---------|----------|
+| `sports` | `cycling`, `running`, `swimming`, `triathlon`, `rowing`, `xc_skiing`, `strength`, `hiking`, `not_set` |
+| `days_since_activity` | numbers, `never` |
+| `age` | numbers, `not_set` |
+| `fitness_level` | numbers from 1 to 9, `not_set` |
+| `subscription_status` | `active`, `trial`, `expired`, `none` |
+| `sex` | `female`, `male`, `intersex`, `not_set` |
+
+Numbers are text: `"35"` is exactly 35, `"30-39"` is 30 to 39 with both ends in, `"60+"` is 60 and up. In place of `field` and `values`, a rule can hold `rules` of its own, one level deep. A set holds up to 20 rules.
+
+An agent working in the coach's browser has three ways in:
+
+- Open `https://coach.saturday.fit/dashboard?smart_group=` followed by the JSON, URL-encoded, and `&group_name=` with a name.
+- Read or write the **Rules as text** box, whose id is `smart-group-rules`.
+- In a browser with [WebMCP](https://developer.chrome.com/docs/ai/webmcp), call the tools the roster page registers: `smart_group_guide`, `preview_smart_group` and `draft_smart_group`.
+
+All three stop at a filled-in window. The coach reads it and saves.
+
+## See also
+
+- [Flags & groups](/coaching/roster/flags-and-groups) for groups you pick by hand.
+- [Configuring alerts](/coaching/roster/configuring-alerts) to scope an alert to a group.
