@@ -68,7 +68,7 @@ An unauthenticated `POST /mcp` returns `401` with a `WWW-Authenticate` challenge
 
 ### Tool catalog
 
-Every connection sees the tools below, minus those whose feature gate is closed for the caller. Each tool carries a description, a `title`, a structured `inputSchema`, and MCP annotations (`readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool, `idempotentHint` where it applies). Tool arguments use the same snake_case names as the REST API, and a result arrives as the REST response body in `content[0].text`, with `isError` set on failure.
+Partner connections see the tools below, minus those whose feature gate is closed for the caller. A member signed in through Claude or ChatGPT gets a catalog of their own: see [Member connections](#member-connections). Each tool carries a description, a `title`, a structured `inputSchema`, and MCP annotations (`readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool, `idempotentHint` where it applies). Tool arguments use the same snake_case names as the REST API, and a result arrives as the REST response body in `content[0].text`, with `isError` set on failure.
 
 | Tool | What it does | Gate |
 |------|--------------|------|
@@ -79,7 +79,6 @@ Every connection sees the tools below, minus those whose feature gate is closed 
 | `list_athletes` | Page through the partner's athletes | |
 | `update_athlete` | Partial update of an athlete; `settings` replaces the whole settings object | |
 | `create_activity` | Record a training activity or race for an athlete, with `is_race_event` and `meal_before_min` as on the REST route; on a partner key, also a brick or triathlon with `legs` | |
-| `set_up_week` | Create 1 to 60 sessions in one call | Claude or ChatGPT member connection; `activity:write` |
 | `list_activities` | Page through an athlete's activities | |
 | `get_activity` | One activity with its stored prescription and feedback | |
 | `calculate_activity_prescription` | Calculate and store the prescription for a stored activity | `nutrition` on a partner key |
@@ -95,33 +94,15 @@ Every connection sees the tools below, minus those whose feature gate is closed 
 | `build_bottling_plan` | Turn prescription totals into a bottle-by-bottle plan | `bottling` |
 | `record_bottling_choice` | Persist the plan the athlete committed to | `bottling` |
 
-The gate column names the feature whose stage decides visibility for your partner account; `nutrition`, `products`, `knowledge`, and `athlete_insights` are described on the [Feature Gates](/guides/feature-gates) page, and `bottling` is raised per partner. "`nutrition` on a partner key" means a partner API key needs the stage its REST routes need; a member signed in through the Saturday connector is not held to it. Until `nutrition` is open for your key, `tools/list` leaves out the four tools marked that way in the table, while the REST routes answer `403 feature_alpha`. A tool whose feature is at ALPHA appears only for partners on that feature's alpha allowlist, the same rule its REST routes apply. A gated tool is absent from `tools/list` and a call to it returns the same "unknown tool" error as a name that never existed, so absence from `tools/list` is the answer, not an error to retry. Call `tools/list` rather than hardcoding the catalog.
+The gate column names the feature whose stage decides visibility for your partner account; `nutrition`, `products`, `knowledge`, and `athlete_insights` are described on the [Feature Gates](/guides/feature-gates) page, and `bottling` is raised per partner. "`nutrition` on a partner key" means a partner API key needs the stage its REST routes need. Until `nutrition` is open for your key, `tools/list` leaves out the four tools marked that way in the table, while the REST routes answer `403 feature_alpha`. A tool whose feature is at ALPHA appears only for partners on that feature's alpha allowlist, the same rule its REST routes apply. A gated tool is absent from `tools/list` and a call to it returns the same "unknown tool" error as a name that never existed, so absence from `tools/list` is the answer, not an error to retry. Call `tools/list` rather than hardcoding the catalog.
 
-`get_fueling_profile` is listed on partner connections, on a partner key or a partner's athlete-delegated token, and has no feature gate. The Saturday connector in Claude does not list it: there the caller is the athlete, who reads their account through `get_athlete`. Its result's `sharing` is `on`, `off`, or `not_linked`, and only `on` carries answers; see [Reading an athlete's fueling profile](/guides/fueling-profile).
+`get_fueling_profile` is listed on partner connections, on a partner key or a partner's athlete-delegated token, and has no feature gate. Its result's `sharing` is `on`, `off`, or `not_linked`, and only `on` carries answers; see [Reading an athlete's fueling profile](/guides/fueling-profile).
 
-On the Saturday connector in Claude, `list_athletes` returns the signed-in athlete alone and `create_athlete` returns that same athlete rather than creating one. On any other athlete-delegated token both are rejected with `athlete_scope`. On every delegated connection an `athlete_id` argument naming a different athlete is rejected with `athlete_scope`.
+On an athlete-delegated token, `list_athletes` and `create_athlete` are rejected with `athlete_scope`. On every delegated connection an `athlete_id` argument naming a different athlete is rejected with `athlete_scope`.
 
-On a partner key, `calculate_nutrition`, `create_activity` and `analyze_product_fit` take a brick or triathlon as one session: `activity_type` (on `create_activity`, `type`) `brick` or `triathlon` and `legs`, 2 to 10, each with its sport (named as the tool names the session's sport), `duration_min`, `intensity_level` and `thermal_stress_level`, as on the REST routes ([Bricks and triathlons](/guides/nutrition-calculation#bricks-and-triathlons)). `duration_min` is then the legs' total and may be left out. `analyze_product_fit` then answers as `POST /v1/nutrition/products/fit` does, with `legs` ([Prep and Products](/guides/prep-and-products#bricks-and-triathlons)). Their `tools/list` schemas carry `legs` for a partner key only. On the Saturday connector the caller is the athlete, and these three tools take a single sport.
+On a partner key, `calculate_nutrition`, `create_activity` and `analyze_product_fit` take a brick or triathlon as one session: `activity_type` (on `create_activity`, `type`) `brick` or `triathlon` and `legs`, 2 to 10, each with its sport (named as the tool names the session's sport), `duration_min`, `intensity_level` and `thermal_stress_level`, as on the REST routes ([Bricks and triathlons](/guides/nutrition-calculation#bricks-and-triathlons)). `duration_min` is then the legs' total and may be left out. `analyze_product_fit` then answers as `POST /v1/nutrition/products/fit` does, with `legs` ([Prep and Products](/guides/prep-and-products#bricks-and-triathlons)). Their `tools/list` schemas carry `legs` for a partner key only.
 
 A result on a partner key carries its times as the REST route does, in Unix seconds: `trial_ends_at` on `calculate_nutrition` and `calculate_activity_prescription`, and `updated_at` on `get_fueling_profile`.
-
-`set_up_week` is available only to members connected through Claude or ChatGPT with `activity:write`. Pass `sessions`, a list of 1 to 60 objects, each with `key`, `type`, `start`, `duration_min`, `intensity_level` and `thermal_stress_level`; `is_race_event` and `name` are optional. `start` follows the same date-time formats and time-zone rules as `create_activity`. One call counts once against the member's rate limits. This tool has no REST route.
-
-The result contains `created_count` and `sessions` in input order. Each session has its `key` and `status`: `created` or `already_there` includes `id` and `start`; `refused` includes `reason`. A refused session does not block the others. Reuse the same key and original local start day on retries: an existing session is returned with its current start without writes, and a deleted session is created again. Use different keys for separate sessions on the same day. Lists outside 1 to 60 are refused before any writes.
-
-### Session links
-
-When the caller is the athlete, a member connected through Claude or ChatGPT, every session returned by `create_activity`, `get_activity` and `list_activities`, and every `created` or `already_there` session in a `set_up_week` result, carries `links`, an object with one URL per screen, each of the form `https://saturday.fit/go/<key>/<handle>`:
-
-| Key in `links` | Opens |
-|----------------|-------|
-| `activity` | The session |
-| `prepare` | Prep for the session |
-| `consume` | The session's drinking plan |
-
-Give the athlete the link that fits what they asked for. On a phone with Saturday installed the link opens that screen in the app; on a phone without it, a page offers the app; on a computer, a QR code to scan with the phone. A link signs nobody in, and it opens the session only in an app signed in to the account that owns it.
-
-The handle is the session's `id` for a session Saturday made. For a session a connected app imported, it is a random handle Saturday stores on the session the first time a link is made for it, the same from then on; the connected app's id never appears in a link. Treat the URLs as opaque and pass them on as they are. A session for which no handle could be made comes back without `links`. Partner connections do not receive `links`.
 
 ### Bottling plans
 
@@ -141,6 +122,60 @@ Kitchen sugar follows the athlete's carb measure from their Saturday profile (cu
   The webhook tools are the one place where being able to call a tool does not mean it will do anything. Registration succeeds on any coach tier and hands back a signing secret and an endpoint marked active, but concern events are delivered only to coaches on **Business or Enterprise**; delivery re-reads the tier each time, so a Pro Coach or Head Coach endpoint stays quiet.
 </Note>
 
+## Member connections
+
+A member who signs in through Claude or ChatGPT gets tools that act in their Saturday account. Saturday's screens show the result, and each answer links to the right one. The [Saturday Connector guide](/guides/coach-connector#athlete-tools) lists the tools by what a member asks for.
+
+These tools exist only on a member connection:
+
+| Tool | What it does |
+|------|--------------|
+| `set_up_week` | Create 1 to 60 sessions in one call |
+| `update_activity` | Change a session's sport, start, length, effort, sweat, race or meal timing, or add a line to its note |
+| `delete_activity` | Delete up to 20 sessions, after the member says yes; undo works for 7 days |
+| `list_my_products`, `add_my_product` | Read and add to the products the member keeps in Saturday |
+| `list_my_gear`, `add_to_my_cupboard`, `remove_from_my_cupboard` | Read and change the bottles, flasks and hydration packs the member owns |
+| `save_my_setup`, `change_my_setup`, `delete_my_setup` | Save, change and delete the Setups a member carries their drinks in |
+| `get_feedback_status`, `get_feedback_checklist`, `save_feedback` | See what feedback is open, and save how sessions went in the member's words |
+| `open_saturday_screen` | The link that opens one Saturday screen or setting |
+| `hand_off_to_saturday` | Bring in Saturday AI for a question about the member's plan or settings |
+
+`calculate_nutrition`, `record_bottling_choice`, `get_athlete_insights`, `list_athletes` and `create_athlete` are for partner connections. The gear tools appear where `bottling` is open for the member, and `hand_off_to_saturday` where Saturday AI is on for them.
+
+### Reading a result
+
+Every result on a member connection is one JSON object in `content[0].text`:
+
+| Field | What it holds |
+|-------|---------------|
+| `status` | `done`, `saved`, `found`, `none` (nothing there yet), `ready` (it is ready on Saturday's screen), `needs_input` (ask the member what `line` asks, fix what `next` says, then call again), `not_here` (it lives in Saturday) or `failed` (try again in a moment) |
+| `line` | One sentence to say to the member |
+| `links` | Where the member goes next, each with a `label` and a `url` |
+| `next` | What to offer or ask next |
+| `sessions`, `items`, `entries` | Details per session, product or saved entry |
+| `missing` | Plain names of what is still missing |
+| `numbers` | One session's numbers, when the member asked for them in the chat and Saturday shares them |
+
+`isError` is set on `needs_input` and `failed`. A `not_here` result is an answer: say its `line` and give its link.
+
+### Setting up a week
+
+`set_up_week` needs `activity:write`. Pass `sessions`, a list of 1 to 60 objects, each with `key`, `type`, `start`, `duration_min`, `intensity_level` and `thermal_stress_level`; `is_race_event` and `name` are optional. `start` follows the same date-time formats and time-zone rules as `create_activity`. One call counts once against the member's rate limits. This tool has no REST route.
+
+`sessions` comes back in input order, each with its `key` and `status`: `created` and `already_there` carry `id`, `start` and `link`, and `refused` carries a `line`. A refused session does not block the others. Reuse the same key and original local start day on retries: an existing session is returned with its current start without writes, and a deleted session is created again. Use different keys for separate sessions on the same day. Lists outside 1 to 60 are refused before any writes.
+
+### Deleting sessions
+
+`delete_activity` takes two calls. The first, with `activity_ids`, deletes nothing: it returns the sessions, a question and a confirmation. Show the member every session and ask the question. The second, sent as the next call to Saturday, carries `confirmation` and `member_reply`, the member's answer in their words. Saturday deletes exactly the listed sessions, and only on a yes. A confirmation works once, for 15 minutes.
+
+### Numbers in the chat
+
+A plan's numbers open on Saturday's screens. When the member asks to have a session's numbers in the chat, call `calculate_activity_prescription` with `numbers_in_chat` true. Saturday shares them for a limited number of sessions, and `next` says what to tell the member. Give the numbers exactly as returned.
+
+### Session links
+
+A link has the form `https://saturday.fit/go/<key>/<handle>`. On a phone with Saturday installed it opens the screen in the app; on a phone without it, a page offers the app; on a computer, a QR code to scan with the phone. A link signs nobody in, and it opens the session only in an app signed in to the account that owns it. Treat the URLs as opaque and pass them on as they are. Partner connections do not receive links.
+
 ## Prompts
 
 The server advertises the `prompts` capability with two static prompts, which hosts with a prompt picker surface as one-click starters. `prompts/get` returns a single user message phrased as the athlete's request, which starts the tool chain: profile, prescription, then bottles.
@@ -149,6 +184,19 @@ The server advertises the `prompts` capability with two static prompts, which ho
 |--------|-----------|
 | `fuel_plan` | `activity` and `duration` (required), `conditions` |
 | `build_bottles` | `activity` and `duration` (required), `vessels` |
+
+A member connection has starters of its own:
+
+| Prompt | Arguments |
+|--------|-----------|
+| `week_setup` | `sessions` (required), `conditions` |
+| `fuel_plan` | `activity` and `duration` (required), `when`, `conditions` |
+| `build_bottles` | `activity` and `duration` (required), `when` |
+| `carry_setup` | `sport` (required), `what_i_own` |
+| `debrief` | `how_it_went` (required) |
+| `ask_saturday` | `question` (required) |
+
+`build_bottles` and `carry_setup` appear with the bottle and gear tools, and `ask_saturday` with `hand_off_to_saturday`.
 
 An unknown prompt name or a missing required argument returns JSON-RPC `-32602`.
 
@@ -164,11 +212,11 @@ How a Claude-powered agent might use Saturday's tools in a conversation:
 
 **Agent synthesizes:** Uses Saturday's prescription + product results + safety warnings to give a complete race-day fueling plan.
 
-**For a week of training:**
+**On a member connection, for a week of training:**
 
 1. Gather each session's real start, sport, duration and effort. Judge sweat per session from the forecast at that hour and place, the sport, effort, and indoor or outdoor conditions. An indoor trainer with a fan in an air-conditioned room is low.
 2. Call `set_up_week` once for two or more sessions, up to 60, choosing a short key for each. A retry can contain one session.
-3. Report the per-session results and any refusal reasons, and offer the `links` URL that fits what the member asked for. Call `calculate_activity_prescription` only when the member asks for numbers; Saturday plans each session when the member opens the app.
+3. Report the per-session results and any refusal reasons, and offer each session's link. Call `calculate_activity_prescription` with `numbers_in_chat` only when the member asks for the numbers in the chat; Saturday plans each session when the member opens the app.
 
 ## Safety-aware tool descriptions
 
