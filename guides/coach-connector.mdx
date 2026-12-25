@@ -9,7 +9,7 @@ icon: 'plug'
 
 Saturday publishes a remote MCP connector for [Claude](https://claude.ai). There is one connector and one URL; which tools appear depends on who signs in.
 
-- An **athlete** (any active Saturday subscriber) gets self-tools over the signed-in account's data.
+- An **athlete** (any active Saturday subscriber) gets tools that set up sessions, products, bottles and feedback in the signed-in account.
 - A **coach** (Pro Coach tier or above) additionally gets roster and config tools, once they have completed the [training-setting step](/guides/coach-api#the-training-setting-step) for that Claude account.
 
 A coach is also an athlete, so a coach sees both tool sets. An athlete-only subscriber never sees the coach tools.
@@ -36,14 +36,31 @@ The connector speaks the MCP Streamable HTTP transport (`POST /mcp`) and protoco
 
 ## Athlete tools
 
-When an athlete connects, the assistant can read and write that athlete's Saturday data. Athlete tools operate strictly on the signed-in athlete; there is no athlete selector. The full catalog is in [MCP Integration](/guides/mcp-integration#tool-catalog), less `get_fueling_profile`, which is for partner platforms. Highlights:
+Ask in your words. Your assistant does the job in your Saturday account and gives you a link to the screen that shows it. The tools reach the signed-in account only, so there is no athlete selector.
 
-- `get_athlete`, `update_athlete` read and update the athlete's profile.
-- `list_activities`, `get_activity`, `create_activity` manage the athlete's activities.
-- `set_up_week` creates 1 to 60 sessions for the signed-in member in one call through Claude or ChatGPT, with `activity:write`. For two or more sessions, gather each session's real start, sport, duration, effort and sweat conditions, then call it once. Reuse each session's key and original local start day on retries. Call `calculate_activity_prescription` only when you ask for numbers; Saturday plans each session when you open the app. [MCP Integration](/guides/mcp-integration#tool-catalog) covers the arguments and per-session results.
-- `calculate_activity_prescription`, `get_activity_prescription` ask Saturday's engine to compute the prescription. It is never writable by hand.
-- `build_bottling_plan`, `record_bottling_choice` turn the prescription into a bottle-by-bottle plan, returned as text and structured content, and record the plan they commit to. [Bottling plans](/guides/mcp-integration#bottling-plans) has the arguments and result shape.
-- `calculate_nutrition`, `search_products`, `analyze_product_fit`, `get_athlete_insights`, `search_knowledge`.
+| You ask | Tools |
+|---------|-------|
+| "Set up my week", "add Saturday's long ride" | `set_up_week`, `create_activity` |
+| "What's on this week?" | `list_activities`, `get_activity` |
+| "Move Thursday's run to 6am", "delete Friday's swim" | `update_activity`, `delete_activity` |
+| "What do I need for Saturday's ride?" | `calculate_activity_prescription`, `get_activity_prescription` |
+| "Build my bottles" | `build_bottling_plan` |
+| "Add a 900 mL bottle", "set up how I carry my drinks" | `list_my_gear`, `add_to_my_cupboard`, `remove_from_my_cupboard`, `save_my_setup`, `change_my_setup`, `delete_my_setup` |
+| "I use this gel", "will it cover me?" | `search_products`, `list_curated_products`, `list_product_categories`, `list_my_products`, `add_my_product`, `analyze_product_fit` |
+| "Tuesday went badly, I bonked at two hours" | `get_feedback_status`, `get_feedback_checklist`, `save_feedback` |
+| "Show me my drinking plan", "open my sweat setting" | `open_saturday_screen` |
+| "Am I set up?", "I weigh 70 kg now" | `get_athlete`, `update_athlete` |
+| "How does carb loading work?" | `search_knowledge` |
+| "Why is my sodium high?" | `hand_off_to_saturday` |
+
+You see the bottle and gear tools once bottle prep is on for your account, and `hand_off_to_saturday` once Saturday AI is.
+
+- **Your plan opens in Saturday.** Carbohydrate, sodium, fluid and bottles for a session show on Saturday's screens, and each result links to the right one. Ask to have a session's numbers in the chat and Saturday can share them for a limited number of sessions. Your assistant tells you where you stand.
+- **Your settings stay in Saturday.** Your assistant cannot read or change your fueling settings, such as sweat level and saltiness. It gives you the link to the setting. It can save your units, weight, sex and age, after you say yes.
+- **Deleting takes your yes.** Your assistant first shows you the sessions it would delete, 20 at most. They go when you tap Delete on Saturday's card or answer yes, and you can undo it for 7 days.
+- **Saturday AI answers the why.** For questions about your plan or advice on your fueling, your assistant passes one line of what you want to Saturday AI, the assistant inside Saturday.
+
+[MCP Integration](/guides/mcp-integration#member-connections) covers the result format and each tool's rules.
 
 <Warning>
   Prescriptions come only from Saturday's calculator engine. The connector can request a calculation but can never write prescription numbers, the same safety invariant as the [partner API](/guides/safety).
