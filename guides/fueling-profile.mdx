@@ -23,11 +23,10 @@ What moves an athlete between states, and the webhook each move sends:
 
 | Move | Cause | Webhook |
 |---|---|---|
-| `not_linked` → `off` | The athlete confirms the connection to their Saturday account | None from sharing. `GET /v1/athletes/{athlete_id}` shows `off`. |
+| `not_linked` → `off` | The athlete confirms the connection to their Saturday account, the first time or again after a disconnect | None from sharing. `GET /v1/athletes/{athlete_id}` shows `off`. |
 | `off` → `on` | The athlete turns sharing on in the Saturday app, or confirms the hosted page's email | `athlete.profile_sharing_changed`, record shows `profile_sharing: "on"` |
 | `on` → `off` | The athlete turns sharing off in the app or on the hosted page, or their account now reads as under 18 | `athlete.profile_sharing_changed`, record shows `profile_sharing: "off"` |
 | `on` → `not_linked` | The connection to the Saturday account goes | `athlete.profile_sharing_changed`, record shows `profile_sharing: "not_linked"` |
-| `not_linked` → `on` | A connection arrives for a Saturday account that shares with you | `athlete.profile_sharing_changed`, record shows `profile_sharing: "on"` |
 | `on`, answers change | The athlete changes a shared answer in the Saturday app | `athlete.fueling_profile_updated`, naming the fields |
 
 An athlete's account connects to your athlete record through a Saturday checkout link they open from your platform, or through an exact email match that the athlete confirms from an email Saturday sends to their Saturday address. See [Freemium Model, Automatic linking by email](/guides/freemium-model#automatic-linking-by-email).
@@ -37,9 +36,9 @@ An athlete's account connects to your athlete record through a Saturday checkout
 - **In the Saturday app.** Preferences shows a Partner Sharing card once their Saturday account is connected to at least one partner platform, with one switch per connected platform: "Share my fueling profile with \{your platform\}". The line under the switch lists what you see when it is on and says their numbers on your platform stay the same either way. A switch takes effect at once, on or off.
 - **On Saturday's hosted onboarding page.** The finish screen asks "Let \{your platform\} see your fueling answers?" when the athlete's Saturday account is connected to your platform, the athlete is 18 or older, and the account has a verified email address. Yes emails that address a one-tap confirmation, and sharing starts when the athlete taps it. No turns sharing off at once. An athlete who shares sees a Stop sharing button instead.
 - **Under 18.** No switch in the app and no question on the hosted page. You see `off`, with the same message as any athlete who has not shared, so a response never reveals an age.
-- **No expiry.** Sharing stays on until the athlete turns it off, the accounts are disconnected, or the Saturday account is deleted.
+- **No expiry.** Sharing stays on until the athlete turns it off, the accounts are disconnected, or the Saturday account is deleted. A new connection starts with sharing off.
 
-The hosted page's Yes needs the email step because you hold the hosted page's link and send it yourself, so a tap on that page alone cannot show that the athlete made the choice. The email goes to the athlete's Saturday address, which you do not control. Its link works for 7 days. Tapping Yes again sends a new link, at most one every 10 minutes and three in all, until the request expires.
+The hosted page's Yes needs the email step because you hold the hosted page's link and send it yourself, so a tap on that page alone cannot show that the athlete made the choice. The email goes to the athlete's Saturday address, which you do not control. Its link works for 7 days. While the email waits for an answer, the page offers Send again, at most once every 10 minutes and three emails in all, and No, don't share.
 
 ## The journey, narrated
 
