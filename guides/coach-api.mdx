@@ -20,7 +20,7 @@ With it, a coach's scripts or AI assistant read who needs attention, pull report
 </Note>
 
 <Note>
-  **When a tier lapses.** On an OAuth token, the coach tools stop resolving and coach endpoints return `404`, while the token keeps working for the coach's athlete data. There is no error and no separate "downgrade" call. A coach API key has no athlete-self facet to fall back to, so the request is refused with `403 coach_tier_required`.
+  **When a tier lapses.** A coach endpoint called with a valid OAuth access token returns `404` with type `not_found_error` and code `resource_not_found`. The token can still read the coach's athlete data while it remains valid.
 </Note>
 
 ## Authentication
@@ -48,13 +48,14 @@ An assistant whose coach has not completed the step gets `403 coach_training_pro
 
 ## Errors
 
-The coach surface answers with the standard [error envelope](/error-handling). These codes are its own:
+The coach surface answers with the standard [error envelope](/error-handling).
 
 | Code | Status | When |
 |------|--------|------|
 | `coach_keys_closed` | 403 | A valid `cp_` key while coach API keys are closed. The message: "Coach API keys aren't available right now. Write to api@saturday.fit to ask about access." |
 | `coach_training_proof_required` | 403 | A coach's AI assistant before the coach has completed the [training-setting step](#the-training-setting-step) for that assistant's account |
 | `coach_tier_required` | 403 | A `cp_` key whose coach is below Pro Coach |
+| `resource_not_found` | 404 | A valid OAuth token after the coach's tier drops below Pro Coach. The error type is `not_found_error` |
 
 A resource outside the coach's roster, or a credential without the capability a route needs, answers `404` (below).
 

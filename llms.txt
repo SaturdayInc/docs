@@ -18,11 +18,13 @@ Coaches use a separate surface with separate credentials: a `cp_live_` / `cp_tes
 
 - POST /v1/nutrition/calculate: calculate a fuel/hydration/electrolyte prescription. Send athlete_id and every session input (intensity_level, thermal_stress_level, meal_before_min: over 180 is a fasted start, is_race) for exact numbers. A brick or triathlon is one call with activity_type brick or triathlon and legs, never one call per leg
 - POST /v1/nutrition/calculate/batch: batch calculate for multiple scenarios
+- POST /v1/nutrition/extract: read a nutrition label from one to 10 base64 photos. Available with the API key that comes with paid Saturday access
 - POST /v1/nutrition/products/fit: size one catalog product against the athlete's prescription for a session; a brick or triathlon with legs is sized for the whole session and for each leg
 - POST /v1/nutrition/products/compare: compare two products against the athlete's prescription for a session, per leg too for a brick or triathlon
 - POST /v1/athletes: create an athlete profile
 - GET /v1/athletes: list the partner's athletes
 - GET /v1/athletes/{athlete_id}: one athlete, with computed subscription_status and profile_sharing (on | off | not_linked)
+- DELETE /v1/athletes/{athlete_id}: delete the athlete from your roster and free their place when the request succeeds. Any trial they started still counts toward your allowance
 - GET /v1/athletes/{athlete_id}/fueling-profile: the athlete's Saturday app answers (sex, age, weight, fueling answers), only while they share them with you
 - POST /v1/athletes/{athlete_id}/activities: create an activity (one sport, or a brick or triathlon with legs)
 - POST /v1/athletes/{athlete_id}/activities/{activity_id}/calculate: calculate that activity's prescription
@@ -67,6 +69,7 @@ Every response carries the headers `X-Saturday-Data-License: display-only` and `
 - Full docs: https://docs.saturday.fit
 - Quickstart, from a key to a first prescription: https://docs.saturday.fit/quickstart
 - Prep and products (sizing products against a prescription): https://docs.saturday.fit/guides/prep-and-products
+- Read a nutrition label: https://docs.saturday.fit/guides/prep-and-products#read-a-nutrition-label
 - SDKs: https://github.com/SaturdayInc/saturday-node (npm @saturdayinc/sdk), https://github.com/SaturdayInc/saturday-python (PyPI saturday)
 - Coach API guide: https://docs.saturday.fit/guides/coach-api
 - Reading an athlete's fueling profile (sharing states, fields, webhooks): https://docs.saturday.fit/guides/fueling-profile
