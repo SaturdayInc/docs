@@ -49,7 +49,7 @@ When an athlete belongs to more than one group, Saturday does not pick a group a
 - **Combinations.** Two-trigger AND rules, for example "ping me only when sodium is short and there is a symptom in the same session". Both legs must be session-level triggers; the sleep trend and the gone-quiet flag describe a window rather than a single session, so they cannot be combined.
 
 <Note>
-  **Webhooks.** On Business and Enterprise, alerts also go to the webhook endpoints you register through the [Coach API](/guides/coach-api#webhooks). They get every alert until you turn on **Webhook** for an alert or a combined rule. From then on they get only the alerts you turned it on for. The Coach API and the [Saturday connector](/guides/coach-connector) read and write the same alert rules as the portal.
+  **Webhooks.** On Business and Enterprise, alerts also go to the webhook endpoints you register through the [Coach API](/guides/coach-api#webhooks). They get every alert about an athlete until you turn on **Webhook** for an alert or a combined rule that applies to that athlete. From then on they get only the alerts you turned it on for, and your other athletes' alerts stay as they were. The Coach API and the [Saturday connector](/guides/coach-connector) read and write the same alert rules as the portal.
 </Note>
 
 ## Payment-failure alerts
