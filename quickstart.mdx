@@ -78,10 +78,6 @@ The response is the stored athlete, with `"profile_complete": true` and an `id`:
 
 ## 3. Calculate a session
 
-<Note>
-  Calculation is behind the `nutrition` feature gate, which ships at ALPHA ([Feature Gates](/guides/feature-gates#the-feature-keys)). If this call answers `403` with code `feature_alpha`, your key is not on the nutrition allowlist yet: write to [api@saturday.fit](mailto:api@saturday.fit) to have it opened.
-</Note>
-
 Send the athlete's `id` with the session. `meal_before_min` (minutes since the athlete's last carb-rich meal) and `is_race` belong on every call: leave either out and the answer comes back as ranges.
 
 ```bash
