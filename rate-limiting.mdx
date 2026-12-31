@@ -53,7 +53,9 @@ Exceeding a limit returns `429 Too Many Requests`:
 }
 ```
 
-Every `429` carries a `Retry-After` header, in seconds, and a `code` that says which limit you reached. Branch on the code:
+An account-level `429` carries a `Retry-After` header in seconds and a `code` that says which limit you reached. [Nutrition label reading](/guides/prep-and-products#read-a-nutrition-label) can also return `429` with a string in `error`. Wait before retrying those requests.
+
+Branch on the code when present.
 
 | Code | Cause | `Retry-After` | What to do |
 |------|-------|---------------|------------|
@@ -86,7 +88,8 @@ DAILY = {
 response = make_api_request()
 
 if response.status_code == 429:
-    code = response.json()["error"]["code"]
+    error = response.json().get("error")
+    code = error.get("code") if isinstance(error, dict) else None
     raw = response.headers.get("Retry-After")
     wait = int(raw) if raw and raw.isdigit() else None
     if wait is not None and (code == "rate_limit_exceeded" or (code == "catalog_paced" and wait <= 30)):

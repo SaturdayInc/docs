@@ -102,6 +102,8 @@ Send values inside these ranges. When the API refuses a value, the error names t
 | `saltiness` | 1, 5 or 9 |
 | `carb_upper_limit_override` | 50 to 150 g/hr in steps of 10, a ceiling the athlete sets on their carbohydrate |
 
+Omit `carb_upper_limit_override` to use the athlete's saved setting or the default. Sending `0` on a calculation returns `400 out_of_range`.
+
 ### Reading the answer
 
 - **Ranges are display buckets.** `carb_range_g_per_hr` and the other ranges come back when an answer is not exact. Render a range as a range, and do not treat either end as a recommended intake.

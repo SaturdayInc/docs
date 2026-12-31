@@ -6,7 +6,7 @@ sidebarTitle: 'Error Handling'
 
 # Error Handling
 
-Saturday uses one error format across all endpoints, modeled on Stripe's error structure.
+Saturday's standard error format is modeled on Stripe's error structure. [Nutrition label reading](/guides/prep-and-products#read-a-nutrition-label) can also return a string in `error`.
 
 ## Error format
 
@@ -67,13 +67,13 @@ Branch on `type` for handling class, and on `code` for the specific case. A type
 | `invalid_request` | 400, 409, 410 | Malformed body, missing or out-of-range field, or a request that conflicts with current state |
 | `authentication_error` | 401, 403 | Missing or invalid key (401), revoked key or suspended account (403) |
 | `authorization_error` | 403 | Valid credentials, insufficient permission, scope, tier, or feature access |
-| `not_found_error` | 404 | The URL does not match an endpoint available to your key |
+| `not_found_error` | 404 | The requested endpoint or coach resource is unavailable to your credential |
 | `resource_not_found` | 404 | The endpoint exists, but the referenced resource doesn't, or belongs to another partner |
 | `rate_limit_error` | 429 | A throttle, catalog pacing, a request-pattern block, or a daily ceiling; `code` says which |
 | `api_error` | 500, 502, 503 | Saturday-side failure (500), upstream service (502), transient dependency (503) |
 
 <Note>
-  A 404 carries one of two types. `not_found_error` means the URL itself found no endpoint (including endpoints not available to your key), always with `code: "resource_not_found"`. `resource_not_found` as a type comes from an endpoint that could not find the thing you referenced, and its `code` narrows it: `athlete_not_found`, `activity_not_found`, `prescription_not_found`, `key_not_found`, `webhook_not_found`. Handle both types as the same case unless you need the distinction. The catalog also lists `code: "not_found"` for an endpoint that is not available in this environment, so treat that code as the same case too. A 429 carries `type: "rate_limit_error"`, and its `code` says which limit was reached ([Rate Limiting](/rate-limiting)). Switching on `type` means using the values in the table above.
+  A 404 carries one of two types. `not_found_error` uses code `resource_not_found` for unavailable endpoints and for some [Coach API requests](/guides/coach-api#errors). `resource_not_found` as a type comes from an endpoint that could not find the thing you referenced. Its `code` narrows it to cases such as `athlete_not_found`, `activity_not_found`, `prescription_not_found`, `key_not_found` or `webhook_not_found`. Handle both types as the same case unless you need the distinction. The catalog also lists `code: "not_found"` for an endpoint that is unavailable in this environment.
 </Note>
 
 Safety ceilings do not surface as an error status. A prescription that runs into a guardrail returns `200` with the clamped values plus `safety.warnings` and `safety.requires_human_review` set. See [Safety](/guides/safety).
@@ -85,14 +85,14 @@ Safety ceilings do not surface as an error status. A prescription that runs into
 | `authentication_error` | No | Fix credentials |
 | `authorization_error` | No | Fix permissions, scopes, or tier |
 | `invalid_request` | No | Fix the request |
-| `not_found_error` | No | Check the URL and your key's feature access |
+| `not_found_error` | No | Check the URL and the access granted to your key or token |
 | `resource_not_found` | No | Fix the resource ID |
 | `rate_limit_error` | Depends on `code` | Retry `rate_limit_exceeded` after `Retry-After`, and `catalog_paced` when the wait is short; the daily codes reset at midnight UTC. See [Rate Limiting](/rate-limiting) |
 | `api_error` | Yes | Honor `Retry-After` on a `503` (usually 5 seconds), otherwise exponential backoff. Don't repeat a `POST` that creates a record without checking whether it was created. A 503 from key verification is transient: retry, don't rotate the key |
 
 ### Retrying
 
-Every `429`, and every `503` with code `service_unavailable`, carries `Retry-After` in seconds. A `429` whose `code` is a daily ceiling waits until midnight UTC, so leave those out of a retry loop; [Rate Limiting](/rate-limiting) lists the codes.
+Use `Retry-After`, when present, as a wait in seconds. A `429` whose `code` is a daily ceiling waits until midnight UTC. Leave those out of a retry loop and see [Rate Limiting](/rate-limiting) for the codes.
 
 <CodeGroup>
 
@@ -111,7 +111,9 @@ def request_with_retry(make_request, max_retries=3):
         if response.status_code == 429:
             raw = response.headers.get("Retry-After")
             wait = int(raw) if raw and raw.isdigit() else None
-            if wait is not None and response.json()["error"]["code"] in RETRY_429 and wait <= 30:
+            error = response.json().get("error")
+            code = error.get("code") if isinstance(error, dict) else None
+            if wait is not None and code in RETRY_429 and wait <= 30:
                 time.sleep(wait)
                 continue
             return response
@@ -162,7 +164,7 @@ Use these for reads and calculations. A `POST` that creates a record (an athlete
 
 ### Request IDs
 
-Every response carries an `X-Request-ID` header, and every error body repeats it as `request_id`, with one exception: a `not_found_error` 404 (a URL that matches no endpoint available to your key) carries neither. Quote the request ID when reporting an issue and we can trace that exact request.
+Use `X-Request-ID` or the error body's `request_id` when reporting an issue. A `not_found_error` body omits `request_id`. Check the header for authenticated requests, including a call to a coach endpoint after your tier ends.
 
 ### Error catalog
 

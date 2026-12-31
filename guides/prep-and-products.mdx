@@ -384,4 +384,27 @@ A key that receives a large share of the catalog within 24 hours is paced: a new
 
 ## Safety
 
-Every answer carries the same `safety` block as a calculation. A prep answer whose products overshoot the prescription carries `warnings`; show each one with the plan. See [Safety](/guides/safety).
+Prep, fit and compare answers carry the same `safety` block as a calculation. A prep answer whose products overshoot the prescription carries `warnings`; show each one with the plan. See [Safety](/guides/safety).
+
+## Read a nutrition label
+
+```bash
+POST /v1/nutrition/extract
+```
+
+Send photos of one product to read its nutrition label. Use the [API key from your Saturday account](/access#your-own-api-key-comes-with-your-saturday-plan) or a partner key with access to nutrition requests. A scoped API key needs `write`. An athlete's OAuth access token needs `nutrition:read` and access to nutrition requests. For OAuth calls, we read labels for athletes whose account shows they are 18 or older and who allow AI features or have yet to make that choice.
+
+| Field | What to send |
+|-------|--------------|
+| `image_base64` | One photo as a base64 string |
+| `images_base64` | One to 10 photos as base64 strings. A nonempty list takes precedence over `image_base64` |
+| `barcode` | Optional product barcode |
+| `label_region` | Optional two-letter country code, such as `US`, to help interpret an ambiguous label |
+
+Send raw base64 strings in JSON and keep the entire body within 1 MiB. The request counts toward your [API rate limits](/rate-limiting). Sending no photos or more than 10 returns `400`.
+
+A `200` response can carry `product_name`, `serving_size`, `carbs_per_serving` in grams, `sodium_per_serving` in milligrams and `confidence`. When `rejected` or `unsupported` is `true`, show `rejection_reason` or `unsupported_message` when present.
+
+A valid partner key without access to nutrition requests receives `403` with type `authorization_error` and code `feature_alpha`. A read-only key receives `403 insufficient_scope`. If the paid access tied to your account key ends, the key returns `403 plan_inactive`.
+
+Access errors and account rate limits use the [standard error envelope](/error-handling). Photo-reading errors can return a string in `error`. If you receive a `429` with a string in `error`, wait before retrying.

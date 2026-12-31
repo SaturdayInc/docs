@@ -270,7 +270,7 @@ A pre-registered client is granted a fixed scope allowlist at registration. Requ
 
 A coach on **Pro Coach tier or higher** (Pro Coach, Head Coach, Business, or Enterprise) can additionally request coach scopes. These unlock the [Coach API](/guides/coach-api) and the coach tools in the [Saturday connector](/guides/coach-connector). A coach's OAuth token also carries the athlete-self facet: the same token reads the coach's athlete data on `/v1/athletes/*` and their roster on `/v1/coach/*`, and the route decides which applies.
 
-Tier is re-checked on every request. If a coach's tier lapses, the coach scopes stop resolving: coach endpoints answer `404` while the token keeps working for the coach's athlete data on `/v1/athletes/*`. No separate downgrade error is sent, so when a previously working token starts returning `404` on coach endpoints, treat it as a billing change. See [Coach API](/guides/coach-api).
+Saturday checks the coach's tier on every request. After it drops below Pro Coach, a coach endpoint called with a valid access token returns `404` with type `not_found_error` and code `resource_not_found`. The same token can still read the coach's athlete data on `/v1/athletes/*` while it remains valid. This `404` is also used when the requested coach resource is unavailable to the caller. See [Coach API](/guides/coach-api#errors).
 
 | Scope | Access granted |
 |-------|---------------|
