@@ -267,6 +267,57 @@ Verify the signature on every request. It is the only thing distinguishing a Sat
 
 The signature is computed as `HMAC-SHA256(webhook_secret, timestamp + "." + raw_body)`, where `timestamp` is the `t` value from the header in Unix seconds and `raw_body` is the exact bytes received. Parsing and re-serializing the JSON before verifying will change the bytes and break the comparison.
 
+### Verify with an SDK
+
+From 0.11.0, both SDKs check the signature and the 5-minute replay window, and return the parsed event. Pass the raw body, not parsed JSON.
+
+<CodeGroup>
+
+```python Python
+import os
+from flask import Flask, request
+from saturday import WebhookSignatureError, verify_webhook
+
+app = Flask(__name__)
+
+@app.route("/webhooks/saturday", methods=["POST"])
+def handle_webhook():
+    try:
+        event = verify_webhook(
+            request.get_data(),
+            request.headers.get("X-Saturday-Signature"),
+            os.environ["SATURDAY_WEBHOOK_SECRET"],
+        )
+    except WebhookSignatureError:
+        return "", 400
+    print(f"Received event: {event['type']}")
+    return "", 200
+```
+
+```typescript TypeScript
+import express from "express";
+import { constructWebhookEvent, WebhookSignatureError } from "@saturdayinc/sdk";
+
+const app = express();
+
+app.post("/webhooks/saturday", express.raw({ type: "application/json" }), (req, res) => {
+  try {
+    const event = constructWebhookEvent(
+      req.body,
+      req.get("X-Saturday-Signature"),
+      process.env.SATURDAY_WEBHOOK_SECRET!,
+    );
+    console.log(`Received event: ${event.type}`);
+    res.sendStatus(200);
+  } catch (error) {
+    if (!(error instanceof WebhookSignatureError)) throw error;
+    res.sendStatus(400);
+  }
+});
+```
+
+</CodeGroup>
+
 ### Verification steps
 
 1. Extract the timestamp and signature from the header
