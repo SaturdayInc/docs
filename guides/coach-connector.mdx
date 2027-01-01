@@ -9,10 +9,10 @@ icon: 'plug'
 
 Saturday publishes a remote MCP connector for [Claude](https://claude.ai). There is one connector and one URL; which tools appear depends on who signs in.
 
-- An **athlete** (any active Saturday subscriber) gets tools that set up sessions, products, bottles and feedback in the signed-in account.
+- An **athlete** (with an active Saturday subscription or free trial) gets tools that set up sessions, products, bottles and feedback in the signed-in account.
 - A **coach** (Pro Coach tier or above) additionally gets roster and config tools, once they have completed the [training-setting step](/guides/coach-api#the-training-setting-step) for that Claude account.
 
-A coach is also an athlete, so a coach sees both tool sets. An athlete-only subscriber never sees the coach tools.
+A coach is also an athlete, so a coach sees both tool sets. An athlete without a coach tier never sees the coach tools.
 
 ## Connect
 
@@ -27,12 +27,12 @@ Custom connectors work on every Claude plan and, once added, on every Claude app
 The assistant auto-discovers Saturday's authorization server (RFC 9728 / RFC 8414 discovery), walks you through **"Sign in with Saturday,"** and shows a branded consent screen. A coach granting access sees an explicit disclosure that the assistant will be able to read their athletes' fueling data and manage their alert settings, and will never write to an athlete's training data.
 
 <Note>
-  **Subscriber wall.** Only an active Saturday subscriber can complete the connect flow. A non-subscriber sees a "subscription required" page carrying a **Subscribe** link to plans and a **"Use a different account"** option for re-authenticating after signing in with the wrong account. Nothing is written to their account. A lapsed subscriber loses access within about an hour, on the next token refresh (access tokens live one hour).
+  **Subscriber wall.** You need an active Saturday subscription or free trial to complete the connect flow. Without one, you see a "subscription required" page carrying a **Subscribe** link to plans and a **"Use a different account"** option for re-authenticating after signing in with the wrong account. Nothing is written to your account. When a subscription lapses, access ends within about an hour, on the next token refresh (access tokens live one hour).
 </Note>
 
 ### Transport and protocol
 
-The connector speaks the MCP Streamable HTTP transport (`POST /mcp`) and protocol revision 2025-11-25, negotiating down to older revisions a client offers. Tokens are bound to the connector resource (`https://api.saturday.fit/mcp`) via [RFC 8707](/guides/oauth2#resource-indicators-rfc-8707) audience binding, so a token minted for Saturday cannot be replayed against another server.
+The connector speaks the MCP Streamable HTTP transport (`POST /mcp`) and protocol revision 2025-11-25, negotiating down to older revisions a client offers. An athlete's assistant can also use revision 2026-07-28, which lets Saturday show a card in the chat. Tokens are bound to the connector resource (`https://api.saturday.fit/mcp`) via [RFC 8707](/guides/oauth2#resource-indicators-rfc-8707) audience binding, so a token minted for Saturday cannot be replayed against another server.
 
 ## Athlete tools
 
@@ -41,9 +41,10 @@ Ask in your words. Your assistant does the job in your Saturday account and give
 | You ask | Tools |
 |---------|-------|
 | "Set up my week", "add Saturday's long ride" | `set_up_week`, `create_activity` |
+| "Add a brick: 60 minutes on the bike, then a 20-minute run" | `create_activity` |
 | "What's on this week?" | `list_activities`, `get_activity` |
-| "Move Thursday's run to 6am", "delete Friday's swim" | `update_activity`, `delete_activity` |
-| "What do I need for Saturday's ride?" | `calculate_activity_prescription`, `get_activity_prescription` |
+| "Move Thursday's run to 6am", "make the run leg 30 minutes", "delete Friday's swim" | `update_activity`, `delete_activity` |
+| "What do I need for Saturday's ride?" | `calculate_activity_prescription` |
 | "Build my bottles" | `build_bottling_plan` |
 | "Add a 900 mL bottle", "set up how I carry my drinks" | `list_my_gear`, `add_to_my_cupboard`, `remove_from_my_cupboard`, `save_my_setup`, `change_my_setup`, `delete_my_setup` |
 | "I use this gel", "will it cover me?" | `search_products`, `list_curated_products`, `list_product_categories`, `list_my_products`, `add_my_product`, `analyze_product_fit` |
@@ -53,11 +54,13 @@ Ask in your words. Your assistant does the job in your Saturday account and give
 | "How does carb loading work?" | `search_knowledge` |
 | "Why is my sodium high?" | `hand_off_to_saturday` |
 
-You see the bottle and gear tools once bottle prep is on for your account, and `hand_off_to_saturday` once Saturday AI is.
+Two more, `list_activity_types` and `infer_activity_type`, help your assistant name a sport. You see `hand_off_to_saturday` once Saturday AI is on for your account. Until bottle prep is on for your account, "Build my bottles" opens your fuel plan, and the bottles and Setups you save show in the app once it is.
 
-- **Your plan opens in Saturday.** Carbohydrate, sodium, fluid and bottles for a session show on Saturday's screens, and each result links to the right one. Ask to have a session's numbers in the chat and Saturday can share them for a limited number of sessions. Your assistant tells you where you stand.
+- **Your plan opens in Saturday.** Carbohydrate, sodium, fluid and bottles for a session show on Saturday's screens, and each result links to the right one. Ask to have a session's carbohydrate, sodium and fluid in the chat and Saturday can share them for a limited number of sessions. The first time, your assistant tells you how many. During a free trial, the numbers stay on Saturday's screens.
+- **Bricks and triathlons are one session.** Give each leg's sport, length and effort, 2 to 10 legs in order. You can change one leg's length, effort or sweat, and move the whole day to another date. Add each one by itself: `set_up_week` takes single sports.
 - **Your settings stay in Saturday.** Your assistant cannot read or change your fueling settings, such as sweat level and saltiness. It gives you the link to the setting. It can save your units, weight, sex and age, after you say yes.
-- **Deleting takes your yes.** Your assistant first shows you the sessions it would delete, 20 at most. They go when you tap Delete on Saturday's card or answer yes, and you can undo it for 7 days.
+- **Changing a session.** Where your assistant can show Saturday's card, nothing changes until you tap **Make these changes**. Elsewhere, the change is made as you ask.
+- **Deleting takes your yes.** Your assistant first shows you the sessions it would delete, 20 at most. They go when you tap **Delete** on Saturday's card or answer yes, and you can undo it for 7 days. A brick or triathlon goes with all its legs. Setups are listed first too, and go when you answer yes. A deleted Setup cannot be brought back.
 - **Saturday AI answers the why.** For questions about your plan or advice on your fueling, your assistant passes one line of what you want to Saturday AI, the assistant inside Saturday.
 
 [MCP Integration](/guides/mcp-integration#member-connections) covers the result format and each tool's rules.
@@ -68,17 +71,17 @@ You see the bottle and gear tools once bottle prep is on for your account, and `
 
 ## Coach tools
 
-A Pro Coach or above additionally sees the tools below. Every athlete argument is confined to the coach's roster (a non-roster athlete returns "resource not found"). They cover the same reads and configuration writes as the [Coach REST API](/guides/coach-api); disabling and re-enabling a webhook endpoint is a REST operation.
+A Pro Coach or above additionally sees the tools below. Every athlete argument is confined to the coach's roster (a non-roster athlete returns "resource not found"). The read tools give names, session dates, feedback status and links into the coach portal, where the fueling numbers, symptoms and reports stay. The config tools make the same writes as the [Coach REST API](/guides/coach-api); disabling and re-enabling a webhook endpoint is a REST operation.
 
 ### Read tools
 
 | Tool | Args | Returns |
 |------|------|---------|
-| `get_roster` | `window?` | the roster + per-athlete needs-attention markers |
-| `get_roster_digest` | `window?` | flagged-only digest, most-flagged first |
-| `get_athlete_fueling_rollup` | `athlete_id`, `window?`, `focus?` | in-window sessions + concern summary + resolved cutoffs |
-| `get_athlete_report` | `athlete_id`, `window?`, `focus?`, `refresh?` | narrative + structured report |
-| `get_session_detail` | `athlete_id`, `activity_id` | one session's full projection + markers |
+| `get_roster` | `window?` | athlete names, how many sessions each has in the window, and a portal link for each |
+| `get_roster_digest` | `window?` | a link to the roster summary in the portal |
+| `get_athlete_fueling_rollup` | `athlete_id`, `window?`, `focus?` | in-window sessions with sport, date and whether feedback is saved, and a portal link |
+| `get_athlete_report` | `athlete_id`, `window?`, `focus?`, `refresh?` | whether the report is ready, and a portal link |
+| `get_session_detail` | `athlete_id`, `activity_id` | the session's sport and date, whether feedback is saved, and a portal link |
 
 `window` is one of `7`, `14`, `30`; `focus` is `worst`, `rolling`, or `key`.
 
