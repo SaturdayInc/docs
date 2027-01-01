@@ -40,7 +40,8 @@
             "pages": [
               "coaching/roster/flags-and-groups",
               "coaching/roster/ai-report",
-              "coaching/roster/configuring-alerts"
+              "coaching/roster/configuring-alerts",
+              "coaching/roster/claude-chatgpt"
             ]
           },
           {
