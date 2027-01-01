@@ -163,9 +163,9 @@ A result on a member connection is one JSON object in `content[0].text`, with th
 
 ### Setting up a week
 
-`set_up_week` needs `activity:write`. Pass `sessions`, a list of 1 to 60 objects, each with `key`, `type`, `start`, `duration_min`, `intensity_level` and `thermal_stress_level`; `is_race_event`, `name`, and one of `fasted` and `meal_before_min` are optional. `type` is a single sport. `start` follows the same date-time formats and time-zone rules as `create_activity`. One call counts once against the member's rate limits. This tool has no REST route.
+`set_up_week` needs `activity:write`. Pass `sessions`, a list of 1 to 60 objects, each with `key`, `type`, `start`, `duration_min`, `intensity_level` and `thermal_stress_level`; `is_race_event`, `name`, and one of `fasted` and `meal_before_min` are optional. For a `brick` or `triathlon`, send `legs` in place of `duration_min`, `intensity_level` and `thermal_stress_level`, as `create_activity` takes them. `start` follows the same date-time formats and time-zone rules as `create_activity`. One call counts once against the member's rate limits. This tool has no REST route.
 
-`sessions` comes back in input order, each with its `key` and `status`: `created` and `already_there` carry `id`, `start` and `link`, and `refused` carries a `line` that says it was not set up. Check that session's sport, start, length, effort and sweat, then send it again. A refused session does not block the others. Reuse the same key and original local start day on retries: an existing session is returned with its current start without writes, and a deleted session is created again. Use different keys for separate sessions on the same day. Lists outside 1 to 60 are refused before any writes.
+`sessions` comes back in input order, each with its `key` and `status`: `created` and `already_there` carry `id`, `start` and `link`, and `refused` carries a `line` that says what to fix. Fix it, then send that session again. A refused session does not block the others. Reuse the same key and original local start day on retries: an existing session is returned with its current start without writes, and a deleted session is created again. Use different keys for separate sessions on the same day. Lists outside 1 to 60 are refused before any writes.
 
 ### Bricks and triathlons for a member
 
