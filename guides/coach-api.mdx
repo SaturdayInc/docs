@@ -11,10 +11,6 @@ The Coach API exposes a coach's Saturday surface over a coach-scoped REST API, a
 
 With it, a coach's scripts or AI assistant read who needs attention, pull reports, and set alert rules and digests for the whole roster.
 
-<Warning>
-  **Closed for now.** Coach API keys aren't available right now: the portal mints no coach key, and a request with a `cp_` key is refused with `403 coach_keys_closed`. Keys you hold stay listed in the portal, and you can revoke them there. A coach's AI assistant reaches the coach surface only after the coach completes the [training-setting step](#the-training-setting-step). Write to api@saturday.fit to ask about access.
-</Warning>
-
 <Note>
   **Tier requirements.** Coach endpoints require Pro Coach or higher (Pro Coach, Head Coach, Business, Enterprise), and the tier is checked on every request. Webhook *delivery* requires Business or Enterprise.
 </Note>
@@ -42,9 +38,13 @@ OAuth2 coaches use the [connector OAuth flow](/guides/oauth2) with coach scopes 
 
 ## The training-setting step
 
-Before a coach's AI assistant (Claude or ChatGPT, through the [connector](/guides/coach-connector) or any OAuth token with coach scopes) works with athletes' Saturday data, the coach confirms that model training is off in the assistant account they connect. The step is closed for now, and the coach tools stay off until it opens.
+Before a coach's AI assistant (Claude or ChatGPT, through the [connector](/guides/coach-connector) or any OAuth token with coach scopes) works with athletes' Saturday data, the coach signs a short statement and shows a screenshot that model training is off in the assistant account they connect. It stands for 90 days for that assistant, then the coach does it again. [Connect Claude or ChatGPT](/coaching/roster/claude-chatgpt) has the coach's steps.
 
-An assistant whose coach has not completed the step gets `403 coach_training_proof_required` from the coach surface. The token keeps working for the coach's own athlete data on `/v1/athletes/*`. When we can't read the coach's standing, the answer is `503 service_unavailable`: retry.
+An assistant whose coach has not completed the step gets `403 coach_training_proof_required` from the coach surface, with a link to the step in the message. A coach tool called through the connector answers with the same sentence and link. The token keeps working for the coach's own athlete data on `/v1/athletes/*`. When we can't read the coach's standing, the answer is `503 service_unavailable`: retry.
+
+### Coach API keys
+
+A coach making a key names each AI company the key's data goes to, or none, and signs a statement. The key works while each company it names has a screenshot, under 90 days old, showing model training is off in the coach's account there. Without one it gets `403 coach_key_training_proof_required`; a key with no current statement gets `403 coach_key_statement_required`.
 
 ## Errors
 
@@ -52,7 +52,8 @@ The coach surface answers with the standard [error envelope](/error-handling).
 
 | Code | Status | When |
 |------|--------|------|
-| `coach_keys_closed` | 403 | A valid `cp_` key while coach API keys are closed. The message: "Coach API keys aren't available right now. Write to api@saturday.fit to ask about access." |
+| `coach_key_statement_required` | 403 | A `cp_` key with no current signed statement. The coach makes a new key in the portal |
+| `coach_key_training_proof_required` | 403 | An AI company the `cp_` key names still needs the coach's screenshot. The message names it |
 | `coach_training_proof_required` | 403 | A coach's AI assistant before the coach has completed the [training-setting step](#the-training-setting-step) for that assistant's account |
 | `coach_tier_required` | 403 | A `cp_` key whose coach is below Pro Coach |
 | `resource_not_found` | 404 | A valid OAuth token after the coach's tier drops below Pro Coach. The error type is `not_found_error` |
@@ -705,10 +706,6 @@ A coach API key reaches `/v1/coach/*` only; on any other endpoint it is refused 
 ## SDKs
 
 Both the [TypeScript](https://github.com/SaturdayInc/saturday-node) and [Python](https://github.com/SaturdayInc/saturday-python) SDKs expose the coach surface as a `coach` resource:
-
-<Warning>
-  **Closed for now.** These samples show the shape the coach resource will take. Today a `cp_` key is refused with `403 coach_keys_closed`, which the SDKs raise as a permission error, and an OAuth token with coach scopes stays off the coach surface until the [training-setting step](#the-training-setting-step) opens. See the warning at the top of this page.
-</Warning>
 
 <CodeGroup>
 
